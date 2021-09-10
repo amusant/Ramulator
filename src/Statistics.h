@@ -10,6 +10,7 @@
 
 #ifdef INTEGRATED_WITH_GEM5
 #include "base/statistics.hh"
+using namespace gem5;
 #else
 #include "StatType.h"
 #endif
