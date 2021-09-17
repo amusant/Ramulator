@@ -68,9 +68,9 @@ class StatBase { // wrapper for Stats::DataWrap
       desc(_desc);
     }
 
-    StatBase<StatType> & name(std::string _name) {
+    StatBase<StatType> & name(std::string _name,std::string parentName="ramulator.") {
       statName = _name;
-      stat.name("ramulator." + _name);
+      stat.name(parentName +"."+ _name);
 
       return self();
     }

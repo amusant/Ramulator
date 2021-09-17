@@ -127,116 +127,116 @@ public:
         // regStats
 
         row_hits
-            .name("row_hits_channel_"+to_string(channel->id) + "_core")
+            .name("row_hits_channel_"+to_string(channel->id) + "_core",configs["SimObjectName"])
             .desc("Number of row hits per channel per core")
             .precision(0)
             ;
         row_misses
-            .name("row_misses_channel_"+to_string(channel->id) + "_core")
+            .name("row_misses_channel_"+to_string(channel->id) + "_core",configs["SimObjectName"])
             .desc("Number of row misses per channel per core")
             .precision(0)
             ;
         row_conflicts
-            .name("row_conflicts_channel_"+to_string(channel->id) + "_core")
+            .name("row_conflicts_channel_"+to_string(channel->id) + "_core",configs["SimObjectName"])
             .desc("Number of row conflicts per channel per core")
             .precision(0)
             ;
 
         read_row_hits
             .init(configs.get_core_num())
-            .name("read_row_hits_channel_"+to_string(channel->id) + "_core")
+            .name("read_row_hits_channel_"+to_string(channel->id) + "_core",configs["SimObjectName"])
             .desc("Number of row hits for read requests per channel per core")
             .precision(0)
             ;
         read_row_misses
             .init(configs.get_core_num())
-            .name("read_row_misses_channel_"+to_string(channel->id) + "_core")
+            .name("read_row_misses_channel_"+to_string(channel->id) + "_core",configs["SimObjectName"])
             .desc("Number of row misses for read requests per channel per core")
             .precision(0)
             ;
         read_row_conflicts
             .init(configs.get_core_num())
-            .name("read_row_conflicts_channel_"+to_string(channel->id) + "_core")
+            .name("read_row_conflicts_channel_"+to_string(channel->id) + "_core",configs["SimObjectName"])
             .desc("Number of row conflicts for read requests per channel per core")
             .precision(0)
             ;
 
         write_row_hits
             .init(configs.get_core_num())
-            .name("write_row_hits_channel_"+to_string(channel->id) + "_core")
+            .name("write_row_hits_channel_"+to_string(channel->id) + "_core",configs["SimObjectName"])
             .desc("Number of row hits for write requests per channel per core")
             .precision(0)
             ;
         write_row_misses
             .init(configs.get_core_num())
-            .name("write_row_misses_channel_"+to_string(channel->id) + "_core")
+            .name("write_row_misses_channel_"+to_string(channel->id) + "_core",configs["SimObjectName"])
             .desc("Number of row misses for write requests per channel per core")
             .precision(0)
             ;
         write_row_conflicts
             .init(configs.get_core_num())
-            .name("write_row_conflicts_channel_"+to_string(channel->id) + "_core")
+            .name("write_row_conflicts_channel_"+to_string(channel->id) + "_core",configs["SimObjectName"])
             .desc("Number of row conflicts for write requests per channel per core")
             .precision(0)
             ;
 
         useless_activates
-            .name("useless_activates_"+to_string(channel->id)+ "_core")
+            .name("useless_activates_"+to_string(channel->id)+ "_core",configs["SimObjectName"])
             .desc("Number of useless activations. E.g, ACT -> PRE w/o RD or WR")
             .precision(0)
             ;
 
         read_transaction_bytes
-            .name("read_transaction_bytes_"+to_string(channel->id))
+            .name("read_transaction_bytes_"+to_string(channel->id),configs["SimObjectName"])
             .desc("The total byte of read transaction per channel")
             .precision(0)
             ;
         write_transaction_bytes
-            .name("write_transaction_bytes_"+to_string(channel->id))
+            .name("write_transaction_bytes_"+to_string(channel->id),configs["SimObjectName"])
             .desc("The total byte of write transaction per channel")
             .precision(0)
             ;
 
         read_latency_sum
-            .name("read_latency_sum_"+to_string(channel->id))
+            .name("read_latency_sum_"+to_string(channel->id),configs["SimObjectName"])
             .desc("The memory latency cycles (in memory time domain) sum for all read requests in this channel")
             .precision(0)
             ;
         read_latency_avg
-            .name("read_latency_avg_"+to_string(channel->id))
+            .name("read_latency_avg_"+to_string(channel->id),configs["SimObjectName"])
             .desc("The average memory latency cycles (in memory time domain) per request for all read requests in this channel")
             .precision(6)
             ;
 
         req_queue_length_sum
-            .name("req_queue_length_sum_"+to_string(channel->id))
+            .name("req_queue_length_sum_"+to_string(channel->id),configs["SimObjectName"])
             .desc("Sum of read and write queue length per memory cycle per channel.")
             .precision(0)
             ;
         req_queue_length_avg
-            .name("req_queue_length_avg_"+to_string(channel->id))
+            .name("req_queue_length_avg_"+to_string(channel->id),configs["SimObjectName"])
             .desc("Average of read and write queue length per memory cycle per channel.")
             .precision(6)
             ;
 
         read_req_queue_length_sum
-            .name("read_req_queue_length_sum_"+to_string(channel->id))
+            .name("read_req_queue_length_sum_"+to_string(channel->id),configs["SimObjectName"])
             .desc("Read queue length sum per memory cycle per channel.")
             .precision(0)
             ;
         read_req_queue_length_avg
-            .name("read_req_queue_length_avg_"+to_string(channel->id))
+            .name("read_req_queue_length_avg_"+to_string(channel->id),configs["SimObjectName"])
             .desc("Read queue length average per memory cycle per channel.")
             .precision(6)
             ;
 
         write_req_queue_length_sum
-            .name("write_req_queue_length_sum_"+to_string(channel->id))
+            .name("write_req_queue_length_sum_"+to_string(channel->id),configs["SimObjectName"])
             .desc("Write queue length sum per memory cycle per channel.")
             .precision(0)
             ;
         write_req_queue_length_avg
-            .name("write_req_queue_length_avg_"+to_string(channel->id))
+            .name("write_req_queue_length_avg_"+to_string(channel->id),configs["SimObjectName"])
             .desc("Write queue length average per memory cycle per channel.")
             .precision(6)
             ;

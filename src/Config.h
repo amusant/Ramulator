@@ -28,6 +28,9 @@ public:
     Config() {}
     Config(const std::string& fname);
     void parse(const std::string& fname);
+     std::string& operator [] (const std::string& name){
+      return options[name];
+    }
     std::string operator [] (const std::string& name) const {
       if (options.find(name) != options.end()) {
         return (options.find(name))->second;
@@ -35,7 +38,7 @@ public:
         return "";
       }
     }
-
+   
     bool contains(const std::string& name) const {
       if (options.find(name) != options.end()) {
         return true;

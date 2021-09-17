@@ -68,6 +68,8 @@ protected:
 #ifndef INTEGRATED_WITH_GEM5
   VectorStat record_read_requests;
   VectorStat record_write_requests;
+#else
+    string simObjectName;
 #endif
 
   long max_address;
@@ -108,7 +110,10 @@ public:
         : ctrls(ctrls),
           spec(ctrls[0]->channel->spec),
           addr_bits(int(T::Level::MAX))
-    {
+    {   
+        #ifndef INTEGRATED_WITH_GEM5
+        configs["SimObjectName"]="ramulator.";
+        #endif
         // make sure 2^N channels/ranks
         // TODO support channel number that is not powers of 2
         int *sz = spec->org_entry.count;
@@ -156,100 +161,100 @@ public:
         }
 
         dram_capacity
-            .name("dram_capacity")
+            .name("dram_capacity",configs["SimObjectName"])
             .desc("Number of bytes in simulated DRAM")
             .precision(0)
             ;
         dram_capacity = max_address;
 
         num_dram_cycles
-            .name("dram_cycles")
+            .name("dram_cycles",configs["SimObjectName"])
             .desc("Number of DRAM cycles simulated")
             .precision(0)
             ;
         num_incoming_requests
-            .name("incoming_requests")
+            .name("incoming_requests",configs["SimObjectName"])
             .desc("Number of incoming requests to DRAM")
             .precision(0)
             ;
         num_read_requests
             .init(configs.get_core_num())
-            .name("read_requests")
+            .name("read_requests",configs["SimObjectName"])
             .desc("Number of incoming read requests to DRAM per core")
             .precision(0)
             ;
         num_write_requests
             .init(configs.get_core_num())
-            .name("write_requests")
+            .name("write_requests",configs["SimObjectName"])
             .desc("Number of incoming write requests to DRAM per core")
             .precision(0)
             ;
         incoming_requests_per_channel
             .init(sz[int(T::Level::Channel)])
-            .name("incoming_requests_per_channel")
+            .name("incoming_requests_per_channel",configs["SimObjectName"])
             .desc("Number of incoming requests to each DRAM channel")
             ;
         incoming_read_reqs_per_channel
             .init(sz[int(T::Level::Channel)])
-            .name("incoming_read_reqs_per_channel")
+            .name("incoming_read_reqs_per_channel",configs["SimObjectName"])
             .desc("Number of incoming read requests to each DRAM channel")
             ;
 
         ramulator_active_cycles
-            .name("ramulator_active_cycles")
+            .name("ramulator_active_cycles",configs["SimObjectName"])
             .desc("The total number of cycles that the DRAM part is active (serving R/W)")
             .precision(0)
             ;
         physical_page_replacement
-            .name("physical_page_replacement")
+            .name("physical_page_replacement",configs["SimObjectName"])
             .desc("The number of times that physical page replacement happens.")
             .precision(0)
             ;
         maximum_bandwidth
-            .name("maximum_bandwidth")
+            .name("maximum_bandwidth",configs["SimObjectName"])
             .desc("The theoretical maximum bandwidth (Bps)")
             .precision(0)
             ;
         in_queue_req_num_sum
-            .name("in_queue_req_num_sum")
+            .name("in_queue_req_num_sum",configs["SimObjectName"])
             .desc("Sum of read/write queue length")
             .precision(0)
             ;
         in_queue_read_req_num_sum
-            .name("in_queue_read_req_num_sum")
+            .name("in_queue_read_req_num_sum",configs["SimObjectName"])
             .desc("Sum of read queue length")
             .precision(0)
             ;
         in_queue_write_req_num_sum
-            .name("in_queue_write_req_num_sum")
+            .name("in_queue_write_req_num_sum",configs["SimObjectName"])
             .desc("Sum of write queue length")
             .precision(0)
             ;
         in_queue_req_num_avg
-            .name("in_queue_req_num_avg")
+            .name("in_queue_req_num_avg",configs["SimObjectName"])
             .desc("Average of read/write queue length per memory cycle")
             .precision(6)
             ;
         in_queue_read_req_num_avg
-            .name("in_queue_read_req_num_avg")
+            .name("in_queue_read_req_num_avg",configs["SimObjectName"])
             .desc("Average of read queue length per memory cycle")
             .precision(6)
             ;
         in_queue_write_req_num_avg
-            .name("in_queue_write_req_num_avg")
+            .name("in_queue_write_req_num_avg",configs["SimObjectName"])
             .desc("Average of write queue length per memory cycle")
             .precision(6)
             ;
 #ifndef INTEGRATED_WITH_GEM5
         record_read_requests
             .init(configs.get_core_num())
-            .name("record_read_requests")
+            .name("record_read_requests",configs["SimObjectName"])
             .desc("record read requests for this core when it reaches request limit or to the end")
             ;
 
         record_write_requests
             .init(configs.get_core_num())
-            .name("record_write_requests")
+            .name("record_write_requests",configs["SimObjectName"])
             .desc("record write requests for this core when it reaches request limit or to the end")
             ;
 #endif
