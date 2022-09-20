@@ -134,7 +134,7 @@ void DRAM<T>::regStats(const std::string& identifier,const std::string& parentNa
         .name("refresh_cycles" + identifier + "_" + to_string(id),parentName)
         .desc("(All-bank refresh only, only valid for rank level) The sum of cycles that is under refresh per memory cycle for level " + identifier + "_" + to_string(id))
         .precision(0)
-        .flags(Stats::nozero)
+        .flags(statistics::nozero)
         ;
     busy_cycles
         .name("busy_cycles" + identifier + "_" + to_string(id),parentName)
@@ -145,7 +145,7 @@ void DRAM<T>::regStats(const std::string& identifier,const std::string& parentNa
         .name("active_refresh_overlap_cycles" + identifier + "_" + to_string(id),parentName)
         .desc("(All-bank refresh only, only valid for rank level) The sum of cycles that are both active and under refresh per memory cycle for level " + identifier + "_" + to_string(id))
         .precision(0)
-        .flags(Stats::nozero)
+        .flags(statistics::nozero)
         ;
     serving_requests
         .name("serving_requests" + identifier + "_" + to_string(id),parentName)
