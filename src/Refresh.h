@@ -42,6 +42,8 @@ public:
   int max_rank_count, max_bank_count;
   int level_chan, level_rank, level_bank, level_sa;
 
+  function<void(Request&)> request_callback;
+
   // ctor
   Refresh(Controller<T>* ctrl) : ctrl(ctrl) {
     clk = refreshed = 0;
@@ -58,6 +60,8 @@ public:
     level_rank = (int)T::Level::Rank;
     level_bank = (int)T::Level::Bank;
     level_sa   = -1; // Most DRAM doesn't have subarray level
+
+    request_callback = NULL;
   }
 
   // dtor
@@ -82,6 +86,10 @@ public:
     }
   }
 
+  void set_request_callback(function<void(Request&)> callback) {
+    request_callback = callback;
+  }
+
 private:
   // Keeping track of refresh status of every bank: + means ahead of schedule, - means behind schedule
   vector<vector<int>*> bank_refresh_backlog;
@@ -98,11 +106,11 @@ private:
   void refresh_target(Controller<T>* ctrl, int rank, int bank, int sa)
   {
     vector<int> addr_vec(int(T::Level::MAX), -1);
-    addr_vec[0] = ctrl->channel->id;
-    addr_vec[1] = rank;
-    addr_vec[2] = bank;
-    addr_vec[3] = sa;
-    Request req(addr_vec, Request::Type::REFRESH, NULL);
+    if (level_chan >= 0) addr_vec[level_chan] = ctrl->channel->id;
+    if (level_rank >= 0) addr_vec[level_rank] = rank;
+    if (level_bank >= 0) addr_vec[level_bank] = bank;
+    if (level_sa   >= 0) addr_vec[level_sa] = sa;
+    Request req(addr_vec, Request::Type::REFRESH, request_callback);
     bool res = ctrl->enqueue(req);
     assert(res);
   }

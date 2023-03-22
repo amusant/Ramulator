@@ -25,6 +25,8 @@ typedef vector<unsigned int> MapSrcVector;
 typedef map<unsigned int, MapSrcVector > MapSchemeEntry;
 typedef map<unsigned int, MapSchemeEntry> MapScheme;
 
+extern Tick curTick();
+
 namespace ramulator
 {
 
@@ -41,6 +43,15 @@ public:
     virtual void record_core(int coreid) = 0;
     virtual void set_high_writeq_watermark(const float watermark) = 0;
     virtual void set_low_writeq_watermark(const float watermark) = 0;
+
+    virtual void set_refresh_callback(function<void(Request&)> callback) { return; }
+    virtual int getBankLevel() const   { return -1; }
+    virtual int getRowLevel() const    { return -1; }
+    virtual int getColumnLevel() const { return -1; }
+    virtual int getTxBits() const { return 0; }
+    virtual int getLevelAddrBits(int level) const { return 0; }
+    virtual void addr_to_vec(long addr, std::vector<int>& addr_vec) { return; }
+    virtual long vec_to_addr(const std::vector<int>& addr_vec) { return -1; }
 };
 
 template <class T, template<typename> class Controller = Controller >
@@ -74,7 +85,9 @@ protected:
 
   long max_address;
   MapScheme mapping_scheme;
-  
+  vector<vector<unsigned int>> reverse_mapping;
+  bool reverse_mapping_initialized = false;
+
 public:
     enum class Type {
         ChRaBaRoCo,
@@ -103,14 +116,14 @@ public:
     string mapping_file;
     bool use_mapping_file;
     bool dump_mapping;
-    
+
     int tx_bits;
 
     Memory(const Config& configs, vector<Controller<T>*> ctrls)
         : ctrls(ctrls),
           spec(ctrls[0]->channel->spec),
           addr_bits(int(T::Level::MAX))
-    {   
+    {
         #ifndef INTEGRATED_WITH_GEM5
         configs["SimObjectName"]="ramulator.";
         #endif
@@ -123,7 +136,7 @@ public:
         int tx = (spec->prefetch_size * spec->channel_width / 8);
         tx_bits = calc_log2(tx);
         assert((1<<tx_bits) == tx);
-        
+
         // Parsing mapping file and initialize mapping table
         use_mapping_file = false;
         dump_mapping = false;
@@ -308,34 +321,85 @@ public:
         }
     }
 
-    bool send(Request req)
+    void addr_to_vec(long addr, std::vector<int>& addr_vec)
     {
-        req.addr_vec.resize(addr_bits.size());
-        long addr = req.addr;
-        int coreid = req.coreid;
+
+        addr_vec.resize(addr_bits.size());
+        const unsigned int last_level = addr_bits.size()-1;
 
         // Each transaction size is 2^tx_bits, so first clear the lowest tx_bits bits
         clear_lower_bits(addr, tx_bits);
 
-        if (use_mapping_file){
-            apply_mapping(addr, req.addr_vec);
+        if (use_mapping_file) {
+            apply_mapping(addr, addr_vec);
         }
-        else {
-            switch(int(type)){
+        else
+        {
+            switch(int(type)) {
                 case int(Type::ChRaBaRoCo):
-                    for (int i = addr_bits.size() - 1; i >= 0; i--)
-                        req.addr_vec[i] = slice_lower_bits(addr, addr_bits[i]);
+                    for (int i = last_level; i >= 0; i--) {
+                        addr_vec[i] = slice_lower_bits(addr, addr_bits[i]);
+                    }
                     break;
                 case int(Type::RoBaRaCoCh):
-                    req.addr_vec[0] = slice_lower_bits(addr, addr_bits[0]);
-                    req.addr_vec[addr_bits.size() - 1] = slice_lower_bits(addr, addr_bits[addr_bits.size() - 1]);
-                    for (int i = 1; i <= int(T::Level::Row); i++)
-                        req.addr_vec[i] = slice_lower_bits(addr, addr_bits[i]);
+                    addr_vec[0] = slice_lower_bits(addr, addr_bits[0]);
+                    addr_vec[last_level] = slice_lower_bits(addr, addr_bits[last_level]);
+                    for (int i = 1; i <= int(T::Level::Row); i++) {
+                        addr_vec[i] = slice_lower_bits(addr, addr_bits[i]);
+                    }
                     break;
                 default:
                     assert(false);
             }
         }
+    }
+
+    long vec_to_addr(const std::vector<int>& addr_vec)
+    {
+        unsigned int addr = 0;
+        unsigned int offset = tx_bits;
+        const unsigned int last_level = addr_bits.size()-1;
+        if (use_mapping_file) {
+            if(!reverse_mapping_initialized)
+                init_reverse_mapping();
+
+            for(int lvl = 0; lvl <= last_level; lvl++) {
+                for(int i = 0; i < addr_bits[lvl]; i++) {
+                    if (addr_vec[lvl] & (1 << i))
+                        addr ^= reverse_mapping[lvl][i] << offset;
+                }
+            }
+            return -1;
+        }
+        else switch(int(type)) {
+            case int(Type::ChRaBaRoCo):
+                for(int i = last_level; i >= 0; i--) {
+                    addr |= addr_vec[i] << offset;
+                    offset += addr_bits[i];
+                }
+                break;
+            case int(Type::RoBaRaCoCh):
+                addr |= addr_vec[0] << offset;
+                offset += addr_bits[0];
+                addr |= addr_vec[last_level] << offset;
+                offset += addr_bits[last_level];
+                for(int i=0; i <= int(T::Level::Row); i++) {
+                    addr |= addr_vec[i] << offset;
+                    offset += addr_bits[i];
+                }
+                break;
+            default:
+                assert(false);
+        }
+        return addr;
+
+    }
+
+    bool send(Request req)
+    {
+        int coreid = req.coreid;
+
+        addr_to_vec(req.addr, req.addr_vec);
 
         if(ctrls[req.addr_vec[0]]->enqueue(req)) {
             // tally stats here to avoid double counting for requests that aren't enqueued
@@ -353,7 +417,7 @@ public:
 
         return false;
     }
-    
+
     void init_mapping_with_file(string filename){
         ifstream file(filename);
         assert(file.good() && "Bad mapping file");
@@ -378,10 +442,10 @@ public:
                     break;
                 size_t end = line.find_first_of(delim, start);
                 string word = line.substr(start, end - start);
-                
+
                 if (word.at(0) == '#')// starting a comment
                     break;
-                
+
                 size_t col_index;
                 int source_min, target_min, target_max;
                 switch (capture_flags){
@@ -440,7 +504,7 @@ public:
         if (dump_mapping)
             dump_mapping_scheme();
     }
-    
+
     void dump_mapping_scheme(){
         cout << "Mapping Scheme: " << endl;
         for (MapScheme::iterator mapit = mapping_scheme.begin(); mapit != mapping_scheme.end(); mapit++)
@@ -456,7 +520,7 @@ public:
             }
         }
     }
-    
+
     void apply_mapping(long addr, std::vector<int>& addr_vec){
         int *sz = spec->org_entry.count;
         int addr_total_bits = sizeof(addr_vec)*8;
@@ -505,8 +569,8 @@ public:
     }
 
     void set_low_writeq_watermark(const float watermark) {
-    for (auto ctrl: ctrls)
-        ctrl->set_low_writeq_watermark(watermark);
+        for (auto ctrl: ctrls)
+            ctrl->set_low_writeq_watermark(watermark);
     }
 
     void finish(void) {
@@ -578,25 +642,51 @@ public:
 
     }
 
+
+    void set_refresh_callback(function<void(Request&)> callback) {
+        for (auto ctrl: ctrls)
+            ctrl->set_refresh_callback(callback);
+    }
+
+    int getBankLevel() const
+    {
+        return (int) T::Level::Bank;
+    }
+    int getRowLevel() const
+    {
+        return (int) T::Level::Row;
+    }
+    int getColumnLevel() const
+    {
+        return (int) T::Level::Column;
+    }
+    int getTxBits() const
+    {
+        return tx_bits;
+    }
+    int getLevelAddrBits(int level) const {
+        return addr_bits[level];
+    }
+
 private:
 
-    int calc_log2(int val){
+    int calc_log2(int val) const {
         int n = 0;
         while ((val >>= 1))
             n ++;
         return n;
     }
-    int slice_lower_bits(long& addr, int bits)
+    int slice_lower_bits(long& addr, int bits) const
     {
         int lbits = addr & ((1<<bits) - 1);
         addr >>= bits;
         return lbits;
     }
-    bool get_bit_at(long addr, int bit)
+    bool get_bit_at(long addr, int bit) const
     {
         return (((addr >> bit) & 1) == 1);
     }
-    void clear_lower_bits(long& addr, int bits)
+    void clear_lower_bits(long& addr, int bits) const
     {
         addr >>= bits;
     }
@@ -606,6 +696,72 @@ private:
         }
 
         return rand();
+    }
+
+    void init_reverse_mapping() {
+        const unsigned int n_bits = sizeof(long)*8-tx_bits;
+        unsigned int gauss[n_bits];
+        unsigned int mapping[n_bits] = {0};
+        unsigned int offset = 0;
+        for (int i=0; i<n_bits; i++) {
+            gauss[i] = 1 << i;
+        }
+        for (unsigned int lvl = 0; lvl < int(T::Level::MAX); lvl++)
+        {
+            unsigned int lvl_bits = addr_bits[lvl];
+            for (unsigned int bitindex = 0 ; bitindex < lvl_bits ; bitindex++){
+                for (MapSrcVector::iterator it = mapping_scheme[lvl][bitindex].begin() ;
+                    it != mapping_scheme[lvl][bitindex].end(); it ++)
+                {
+                    mapping[*it] |= 1 << (offset + bitindex);
+                }
+            }
+            offset += lvl_bits;
+        }
+        //mapping matrix is ready
+        for (int i = 0; i < n_bits; i++) {
+            const unsigned int mask = (1 << i);
+            int row = -1;
+            for (int j=i; j<n_bits; j++) {
+                if (mapping[j] & mask) {
+                    row = j;
+                    break;
+                }
+            }
+            if (row == -1) {
+                assert(false);
+            }
+            if (row != i) {
+                mapping[i] ^= mapping[row];
+                gauss[i] ^= gauss[row];
+            }
+            for (int j=i+1; j<n_bits; j++) {
+                if(mapping[j] & mask) {
+                    mapping[j] ^= mapping[i];
+                    gauss[j] ^= gauss[i];
+                }
+            }
+        }
+        for(int i=n_bits-1; i>=0; i--) {
+            for(int j=i-1; j>=0; j--) {
+                if(mapping[i] & mapping[j]) {
+                    mapping[j] ^= mapping[i];
+                    gauss[j] ^= gauss[i];
+                }
+            }
+        }
+        offset = 0;
+        reverse_mapping.resize(int(T::Level::MAX));
+        for (unsigned int lvl = 0; lvl < int(T::Level::MAX); lvl++)
+        {
+            unsigned int lvl_bits = addr_bits[lvl];
+            reverse_mapping[lvl].resize(lvl_bits);
+            for (unsigned int bitindex = 0 ; bitindex < lvl_bits ; bitindex++){
+                reverse_mapping[lvl][bitindex] = gauss[offset + bitindex];
+            }
+            offset += lvl_bits;
+        }
+        reverse_mapping_initialized = true;
     }
 };
 

@@ -83,7 +83,7 @@ public:
 
     Queue readq;  // queue for read requests
     Queue writeq;  // queue for write requests
-    Queue actq; // read and write requests for which activate was issued are moved to 
+    Queue actq; // read and write requests for which activate was issued are moved to
                    // actq, which has higher priority than readq and writeq.
                    // This is an optimization
                    // for avoiding useless activations (i.e., PRECHARGE
@@ -341,9 +341,9 @@ public:
             Request& req = pending[0];
             if (req.depart <= clk) {
                 if (req.depart - req.arrive > 1) { // this request really accessed a row
-                  read_latency_sum += req.depart - req.arrive;
-                  channel->update_serving_requests(
-                      req.addr_vec.data(), -1, clk);
+                    read_latency_sum += req.depart - req.arrive;
+                    channel->update_serving_requests(
+                        req.addr_vec.data(), -1, clk);
                 }
                 req.callback(req);
                 pending.pop_front();
@@ -395,33 +395,45 @@ public:
             req->is_first_command = false;
             int coreid = req->coreid;
             if (req->type == Request::Type::READ || req->type == Request::Type::WRITE) {
-              channel->update_serving_requests(req->addr_vec.data(), 1, clk);
+                channel->update_serving_requests(req->addr_vec.data(), 1, clk);
             }
             int tx = (channel->spec->prefetch_size * channel->spec->channel_width / 8);
-            if (req->type == Request::Type::READ) {
+
+            switch (req->type) {
+            case Request::Type::READ:
                 if (is_row_hit(req)) {
                     ++read_row_hits[coreid];
                     ++row_hits;
+                    req->row_access_result = Request::RowAccessResult::HIT;
                 } else if (is_row_open(req)) {
                     ++read_row_conflicts[coreid];
                     ++row_conflicts;
+                    req->row_access_result = Request::RowAccessResult::CONFLICT;
                 } else {
                     ++read_row_misses[coreid];
                     ++row_misses;
+                    req->row_access_result = Request::RowAccessResult::MISS;
                 }
-              read_transaction_bytes += tx;
-            } else if (req->type == Request::Type::WRITE) {
-              if (is_row_hit(req)) {
-                  ++write_row_hits[coreid];
-                  ++row_hits;
-              } else if (is_row_open(req)) {
-                  ++write_row_conflicts[coreid];
-                  ++row_conflicts;
-              } else {
-                  ++write_row_misses[coreid];
-                  ++row_misses;
-              }
-              write_transaction_bytes += tx;
+                read_transaction_bytes += tx;
+                break;
+            case Request::Type::WRITE:
+                if (is_row_hit(req)) {
+                    ++write_row_hits[coreid];
+                    ++row_hits;
+                    req->row_access_result = Request::RowAccessResult::HIT;
+                } else if (is_row_open(req)) {
+                    ++write_row_conflicts[coreid];
+                    ++row_conflicts;
+                    req->row_access_result = Request::RowAccessResult::CONFLICT;
+                } else {
+                    ++write_row_misses[coreid];
+                    ++row_misses;
+                    req->row_access_result = Request::RowAccessResult::MISS;
+                }
+                write_transaction_bytes += tx;
+                break;
+            default:
+                break;
             }
         }
 
@@ -441,15 +453,22 @@ public:
             return;
         }
 
-        // set a future completion time for read requests
-        if (req->type == Request::Type::READ) {
+        switch (req->type) {
+        case Request::Type::READ:
+            // set a future completion time for read requests
             req->depart = clk + channel->spec->read_latency;
             pending.push_back(*req);
-        }
-
-        if (req->type == Request::Type::WRITE) {
+            break;
+        case Request::Type::WRITE:
             channel->update_serving_requests(req->addr_vec.data(), -1, clk);
             req->callback(*req);
+            break;
+        case Request::Type::REFRESH:
+            if(req->callback)
+                req->callback(*req);
+            break;
+        default:
+            break;
         }
 
         // remove request from queue
@@ -506,7 +525,7 @@ public:
     }
 
     void set_high_writeq_watermark(const float watermark) {
-       wr_high_watermark = watermark; 
+       wr_high_watermark = watermark;
     }
 
     void set_low_writeq_watermark(const float watermark) {
@@ -522,6 +541,10 @@ public:
       record_write_misses[coreid] = write_row_misses[coreid];
       record_write_conflicts[coreid] = write_row_conflicts[coreid];
 #endif
+    }
+
+    void set_refresh_callback(function<void(Request&)> callback) {
+        refresh->set_request_callback(callback);
     }
 
 private:
@@ -546,7 +569,7 @@ private:
 			int num_row_hits = 0;
 
             for (auto itr = queue->q.begin(); itr != queue->q.end(); ++itr) {
-                if (is_row_hit(itr)) { 
+                if (is_row_hit(itr)) {
                     auto begin2 = itr->addr_vec.begin();
                     vector<int> rowgroup2(begin2, begin2 + int(T::Level::Row) + 1);
                     if(rowgroup == rowgroup2)
@@ -566,8 +589,8 @@ private:
                 }
             }
 
-            assert(num_row_hits > 0); // The current request should be a hit, 
-                                      // so there should be at least one request 
+            assert(num_row_hits > 0); // The current request should be a hit,
+                                      // so there should be at least one request
                                       // that hits in the current open row
             if(num_row_hits == 1) {
                 if(cmd == T::Command::RD)
@@ -592,7 +615,7 @@ private:
                 useless_activates++;
             }
         }
- 
+
         rowtable->update(cmd, addr_vec, clk);
         if (record_cmd_trace){
             // select rank

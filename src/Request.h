@@ -19,6 +19,14 @@ public:
     // specify which core this request sent from, for virtual address translation
     int coreid;
 
+    enum class RowAccessResult
+    {
+        UNSPECIFIED = 0,
+        HIT,
+        MISS,
+        CONFLICT
+    } row_access_result = RowAccessResult::UNSPECIFIED;
+
     enum class Type
     {
         READ,
@@ -51,4 +59,3 @@ public:
 } /*namespace ramulator*/
 
 #endif /*__REQUEST_H*/
-

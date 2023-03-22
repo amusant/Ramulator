@@ -14,7 +14,7 @@ static vector<int> get_offending_subarray(DRAM<SALP>* channel, vector<int> & add
     auto bank = rank->children[addr_vec[int(SALP::Level::Bank)]];
     auto sa = bank->children[addr_vec[int(SALP::Level::SubArray)]];
     for (auto sa_other : bank->children)
-        if (sa != sa_other && sa_other->state == SALP::State::Opened){
+        if (sa != sa_other && sa_other->state == SALP::State::Opened) {
             sa_id = sa_other->id;
             break;
         }
@@ -62,11 +62,11 @@ void Controller<TLDRAM>::tick(){
     if (pending.size()) {
         Request& req = pending[0];
         if (req.depart <= clk) {
-          if (req.depart - req.arrive > 1) {
-                  read_latency_sum += req.depart - req.arrive;
-                  channel->update_serving_requests(
-                      req.addr_vec.data(), -1, clk);
-          }
+            if (req.depart - req.arrive > 1) {
+                read_latency_sum += req.depart - req.arrive;
+                channel->update_serving_requests(
+                    req.addr_vec.data(), -1, clk);
+            }
             req.callback(req);
             pending.pop_front();
         }
@@ -107,33 +107,45 @@ void Controller<TLDRAM>::tick(){
         int coreid = req->coreid;
         req->is_first_command = false;
         if (req->type == Request::Type::READ || req->type == Request::Type::WRITE) {
-          channel->update_serving_requests(req->addr_vec.data(), 1, clk);
+            channel->update_serving_requests(req->addr_vec.data(), 1, clk);
         }
         int tx = (channel->spec->prefetch_size * channel->spec->channel_width / 8);
-        if (req->type == Request::Type::READ) {
+
+        switch (req->type) {
+        case Request::Type::READ:
             if (is_row_hit(req)) {
                 ++read_row_hits[coreid];
                 ++row_hits;
+                req->row_access_result = Request::RowAccessResult::HIT;
             } else if (is_row_open(req)) {
                 ++read_row_conflicts[coreid];
                 ++row_conflicts;
+                req->row_access_result = Request::RowAccessResult::CONFLICT;
             } else {
                 ++read_row_misses[coreid];
                 ++row_misses;
+                req->row_access_result = Request::RowAccessResult::MISS;
             }
-          read_transaction_bytes += tx;
-        } else if (req->type == Request::Type::WRITE) {
-          if (is_row_hit(req)) {
-              ++write_row_hits[coreid];
-              ++row_hits;
-          } else if (is_row_open(req)) {
-              ++write_row_conflicts[coreid];
-              ++row_conflicts;
-          } else {
-              ++write_row_misses[coreid];
-              ++row_misses;
-          }
-          write_transaction_bytes += tx;
+            read_transaction_bytes += tx;
+            break;
+        case Request::Type::WRITE:
+            if (is_row_hit(req)) {
+                ++write_row_hits[coreid];
+                ++row_hits;
+                req->row_access_result = Request::RowAccessResult::HIT;
+            } else if (is_row_open(req)) {
+                ++write_row_conflicts[coreid];
+                ++row_conflicts;
+                req->row_access_result = Request::RowAccessResult::CONFLICT;
+            } else {
+                ++write_row_misses[coreid];
+                ++row_misses;
+                req->row_access_result = Request::RowAccessResult::MISS;
+            }
+            write_transaction_bytes += tx;
+            break;
+        default:
+            break;
         }
     }
 
@@ -150,15 +162,24 @@ void Controller<TLDRAM>::tick(){
     if (cmd != channel->spec->translate[int(req->type)])
         return;
 
-    // set a future completion time for read requests
-    if (req->type == Request::Type::READ || req->type == Request::Type::EXTENSION) {
+    switch(req->type) {
+    case Request::Type::READ:
+    case Request::Type::EXTENSION:
+        // set a future completion time for read requests
         req->depart = clk + channel->spec->read_latency;
         pending.push_back(*req);
-    }
-    if (req->type == Request::Type::WRITE) {
+        break;
+    case Request::Type::WRITE:
         channel->update_serving_requests(req->addr_vec.data(), -1, clk);
+        req->callback(*req);
+        break;
+    case Request::Type::REFRESH:
+        if(req->callback)
+            req->callback(*req);
+        break;
+    default:
+        break;
     }
-
     // remove request from queue
     queue->q.erase(req);
 }

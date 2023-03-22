@@ -20,7 +20,7 @@ using namespace ramulator;
 static map<string, function<MemoryBase *(const Config&, int)> > name_to_func = {
     {"DDR3", &MemoryFactory<DDR3>::create}, {"DDR4", &MemoryFactory<DDR4>::create},
     {"LPDDR3", &MemoryFactory<LPDDR3>::create}, {"LPDDR4", &MemoryFactory<LPDDR4>::create},
-    {"GDDR5", &MemoryFactory<GDDR5>::create}, 
+    {"GDDR5", &MemoryFactory<GDDR5>::create},
     {"WideIO", &MemoryFactory<WideIO>::create}, {"WideIO2", &MemoryFactory<WideIO2>::create},
     {"HBM", &MemoryFactory<HBM>::create},
     {"SALP-1", &MemoryFactory<SALP>::create}, {"SALP-2", &MemoryFactory<SALP>::create}, {"SALP-MASA", &MemoryFactory<SALP>::create},
@@ -52,4 +52,37 @@ bool Gem5Wrapper::send(Request req)
 
 void Gem5Wrapper::finish(void) {
     mem->finish();
+}
+
+int Gem5Wrapper::getBankLevel()
+{
+    return mem->getBankLevel();
+}
+int Gem5Wrapper::getRowLevel()
+{
+    return mem->getRowLevel();
+}
+int Gem5Wrapper::getColumnLevel()
+{
+    return mem->getColumnLevel();
+}
+int Gem5Wrapper::getTxBits()
+{
+    return mem->getTxBits();
+}
+int Gem5Wrapper::getLevelAddrBits(int level)
+{
+    return mem->getLevelAddrBits(level);
+}
+void Gem5Wrapper::addr_to_vec(long addr, std::vector<int>& addr_vec)
+{
+    mem->addr_to_vec(addr, addr_vec);
+}
+long Gem5Wrapper::vec_to_addr(const std::vector<int>& addr_vec)
+{
+    return mem->vec_to_addr(addr_vec);
+}
+void Gem5Wrapper::set_refresh_callback(function<void(Request&)> callback)
+{
+    mem->set_refresh_callback(callback);
 }
